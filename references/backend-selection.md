@@ -41,7 +41,7 @@ Requirements:
 
 - Read [provider-config.md](provider-config.md).
 - Run `scripts/cli.py doctor`.
-- Generate through `scripts/cli.py generate`.
+- Generate through `scripts/cli.py generate --plan-file "<plan.json>"`.
 - Never expose or commit credentials.
 
 ## Mixed preference

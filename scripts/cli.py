@@ -15,6 +15,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from album_languages import register_language
 from config import (
     ENV_API_KEY,
     ConfigError,
@@ -25,7 +26,7 @@ from config import (
 )
 from providers import CustomHttpProvider, OpenAICompatibleProvider
 from providers.openai_compatible import ProviderRequestError
-from validate_album_plan import PlanError, load_and_validate
+from validate_album_plan import PlanError, load_and_validate, record_approval
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -142,13 +143,25 @@ def _reference_files(paths: list[str]) -> list[tuple[str, bytes, str]]:
     return files
 
 
+def command_approve_plan(args: argparse.Namespace) -> int:
+    record_approval(args.plan_file, args.note)
+    return 0
+
+
 def command_generate(args: argparse.Namespace) -> int:
+    backend = load_and_validate(args.plan_file, require_approved=True)["backend"]
+    if backend["mode"] != "api":
+        raise PlanError("Native plans cannot use the HTTP generation command.")
+    if args.profile is not None and args.profile != backend["profile"]:
+        raise PlanError("Requested profile differs from the approved profile.")
     prompt = _read_prompt(args)
     output = Path(args.output).expanduser().resolve()
     if output.exists() and not args.force:
         raise ConfigError(f"Output already exists: {output}. Use --force to replace it.")
-    settings, primary = load_settings(args.config, args.profile)
-    profile_names = [primary.name, *primary.fallback_profiles[:2]]
+    settings, primary = load_settings(args.config, backend["profile"])
+    # Only use fallback profiles explicitly included in the reviewed plan.
+    allowed = backend.get("fallback_profiles", [])
+    profile_names = [primary.name, *(p for p in primary.fallback_profiles[:2] if p in allowed)]
     references = _reference_files(args.reference)
     if references and not primary.supports_reference_images and not args.text_only:
         raise ConfigError(
@@ -248,6 +261,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Build and finalize a complete WeChat sticker album.")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    register_language(sub)
     doctor = sub.add_parser("doctor", help="Inspect provider configuration without generating an image.")
     doctor.add_argument("--config")
     doctor.add_argument("--profile")
@@ -268,7 +282,13 @@ def build_parser() -> argparse.ArgumentParser:
     validate_plan.add_argument("--require-approved", action="store_true")
     validate_plan.set_defaults(func=command_validate_plan)
 
+    approve = sub.add_parser("approve-plan", help="Record explicit consent for the reviewed plan.")
+    approve.add_argument("--plan-file", required=True)
+    approve.add_argument("--note", required=True)
+    approve.set_defaults(func=command_approve_plan)
+
     generate = sub.add_parser("generate", help="Generate one image using a configured provider profile.")
+    generate.add_argument("--plan-file", required=True)
     generate.add_argument("--config")
     generate.add_argument("--profile")
     generate.add_argument("--prompt")

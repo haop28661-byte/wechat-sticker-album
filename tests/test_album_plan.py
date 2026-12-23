@@ -52,8 +52,16 @@ def test_require_approved_blocks_generation_plan(tmp_path):
     plan["approval_note"] = "用户确认开始"
     write_plan(path, plan)
     completed = run_validate(path, require_approved=True)
+    assert completed.returncode == 2  # A manually toggled flag is insufficient.
+    subprocess.run([sys.executable, str(CLI), "approve-plan", "--plan-file", str(path),
+                    "--note", "确认开始"], check=True)
+    completed = run_validate(path, require_approved=True)
     assert completed.returncode == 0, completed.stderr
     assert json.loads(completed.stdout)["approved"] is True
+    changed = json.loads(path.read_text(encoding="utf-8"))
+    changed["sticker_items"][0]["action"] = "挥手"
+    write_plan(path, changed)
+    assert run_validate(path, require_approved=True).returncode == 2
 
 
 def test_duplicate_captions_are_rejected(tmp_path):

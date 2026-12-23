@@ -5,6 +5,7 @@
   "styles": ["日常", "软萌可爱"],
   "sticker_count": 6,
   "captions_enabled": true,
+  "caption_locale": "zh-CN",
   "backend": {
     "mode": "native",
     "profile": null,

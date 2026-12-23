@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0 - 2026-12-24
+
+- Added independent project language preferences, five caption modes and a text-free option.
+- Added five linked guides with copyable first messages and a real 24-sticker example.
+- Breaking CLI change: review the plan, record consent with `approve-plan`, then pass `--plan-file` to `generate`. Older approvals require review. HTTP fallback profiles now require explicit inclusion in the plan. See [usage](docs/usage.md).
+- Added checks for guide consistency and generation before approval.
+
 ## 2.2.0 - 2026-11-06
 
 - Added a plan-first approval gate before any image generation.

@@ -118,7 +118,7 @@ The file path should be absolute. `api_key_json_path` supports dot-separated obj
 
 ## Fallback profiles
 
-Accepts up to the first two fallback profile names. Useful for a fast daily model followed by a higher-quality model.
+Only the first two configured fallback names are eligible. Include allowed names in the plan under `backend.fallback_profiles` and show them before approval. Omission disables retries on other profiles. Useful for a fast daily model followed by a higher-quality model.
 
 ## Custom JSON HTTP API
 

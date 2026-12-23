@@ -32,9 +32,11 @@ die-cut outline with no colored glow. Use [caption treatment]. Captions must be
 short, accurate, and distinct.
 
 Sheet content:
-1. [expression] — [action and prop] — caption “[2-4 characters]”
+1. [expression] — [action and prop] — caption “[exact approved caption in the selected language]”
 2. ...
 ```
+
+For no-text mode remove caption slots and explicitly forbid letters, numbers and speech text. Otherwise copy the approved strings verbatim for both sheets and singles.
 
 After generation, inspect the full sheet before generating the next one. Confirm exact six-cell separation, complete anatomy, identity consistency, correct captions, and a uniform key background.
 

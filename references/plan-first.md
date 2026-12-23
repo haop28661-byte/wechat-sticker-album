@@ -12,7 +12,7 @@ A request to make a sticker album starts the planning stage. It is not authoriza
    - sticker count
    - theme
    - selected styles
-   - captions policy
+   - conversation language, caption locale and captions policy
    - every sticker caption and action
    - supporting assets
    - output location
@@ -26,7 +26,7 @@ Statements such as “确认开始”, “按这个生成”, or “直接生成
 
 After approval:
 
-1. Set `"approved": true` and record the user's confirmation in `approval_note`.
+1. Run `python "<skill-root>/scripts/cli.py" approve-plan --plan-file "<plan.json>" --note "<confirmation>"`. This records approval for this revision only.
 2. Run:
 
 ```powershell

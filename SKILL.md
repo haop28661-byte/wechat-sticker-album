@@ -7,6 +7,20 @@ description: Produce a complete WeChat sticker album from a character reference 
 
 Turn one character reference image into a coherent WeChat sticker album and its supporting assets using native image generation or the provider configured by the current user.
 
+## Language selection before planning
+
+Identify the language of the user's instructions, ignoring quoted captions. For ambiguous short replies keep the conversation language. Map Simplified Chinese, Traditional Chinese, English, Japanese and Korean to `zh-CN`, `zh-TW`, `en`, `ja`, `ko`. Resolve preferences before each new album or language change:
+
+```sh
+python "<skill-root>/scripts/cli.py" language --project-root "<project>" --message-locale zh-CN --save
+```
+
+Replace the example locale with the detected language. Default `auto` follows the message, and automatic captions follow the UI for a new album. Add `--ui en` for "speak English", `--captions ja` for "Japanese stickers", or `--captions none` for text-free stickers. Save explicit preferences for this project. For one-off requests omit `--save`. Reset either option with `auto`. For a settings-only request report the two choices and stop.
+
+On first use, briefly show 简体中文 · 繁體中文 · English · 日本語 · 한국어 and the no-text option in the resolved language. Continue planning without an extra confirmation. Localize the conversation, instructions, errors, plan, approval request and delivery summary into `ui_locale`. Keep internal theme and style IDs in Chinese. Show both language choices in the plan. Preserve the active album's captions when only the conversation language changes.
+
+Copy the resolved `caption_locale` and `captions_enabled` into each new plan. Write idiomatic, distinct captions in that language, checking simplified versus traditional forms manually. For none, remove every caption field. For a requested caption language change, rewrite all captions and prompts, clear prior approval and present the revised plan. Never translate captions while generating. Check the rendered text against the approved strings, including punctuation. Metadata and supporting copy have separate requirements.
+
 ## Deliverables
 
 Produce the requested sticker count plus, unless explicitly omitted:
@@ -106,9 +120,7 @@ Present the complete plan in the conversation and stop. A request to create a st
 
 Only after an explicit phrase such as “确认开始”, “按这个生成”, or “直接生成，不用确认”:
 
-1. Set `"approved": true`.
-2. Record the user's exact intent in `approval_note`.
-3. Re-run validation with `--require-approved`.
+Record consent with `python "<skill-root>/scripts/cli.py" approve-plan --plan-file "<plan.json>" --note "<confirmation>"`. Re-run validation with `--require-approved` before generating. For revisions reset `approved` to false, clear `approval_note` and remove `approval_digest` before presenting the new draft.
 
 If the user changes the backend, count, theme, styles, captions, or supporting assets, present the revised plan and request approval again.
 
@@ -125,11 +137,12 @@ Use the configured profile and preferred model for the HTTP backend:
 
 ```powershell
 python "<skill-root>\scripts\cli.py" generate `
+  --plan-file "<plan.json>" `
   --profile "<profile>" `
   --reference "<reference.png>" `
   --prompt-file "<sheet-prompt.txt>" `
   --size "<sheet-size-from-profile>" `
-  --output "<project>/outputs/wechat-sticker-album/<run>/source/sheet-01.png"
+  --output "<project>/.wechat-sticker-album/work/<run>/source/sheet-01.png"
 ```
 
 If the profile supports reference-image editing, use it. If it is text-only, use `--text-only` only after warning that identity consistency will be weaker.
@@ -140,7 +153,7 @@ When native generation is selected, use the current Codex/ChatGPT image tool dir
 <project>/.wechat-sticker-album/work/<run>/source/
 ```
 
-When a profile has `fallback_profiles`, the CLI retries those profiles in order after provider failure. Inspect each sheet before generating the next.
+Before approval, list any proposed fallback profiles in `backend.fallback_profiles` and show them to the user. Only approved names among the first two configured fallbacks may be retried. Inspect each sheet before generating the next.
 
 Completion: character identity, cell boundaries, captions, and absence of unintended text pass visual inspection.
 

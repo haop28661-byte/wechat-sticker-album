@@ -1,5 +1,27 @@
 # Usage
 
+## Project languages
+
+Codex identifies the language of the request. To speak Chinese and make Japanese stickers, say “用中文交流，做日语表情”. To persist this manually from the project directory:
+
+```sh
+python scripts/cli.py language --message-locale zh-CN --ui zh-CN --captions ja --save
+python scripts/cli.py language --message-locale en --ui auto --captions auto --save
+```
+
+The second command resets both choices. Omit `--save` to preview. Settings live in `.wechat-sticker-album/languages.json`. Copy the resolved caption fields into the draft before approval. Existing approved plans stay unchanged.
+
+| caption_locale | Project layout limit | Example |
+|---|---|---|
+| zh-CN | 2–4 Han characters | 收到啦 |
+| zh-TW | 2–4 Han characters | 謝謝你 |
+| en | 1–18 characters | Good night! |
+| ja | 1–8 characters | おやすみ |
+| ko | 1–8 characters | 잘 자 |
+| none | Set captions_enabled to false and omit captions | — |
+
+Spaces and punctuation count. These are layout defaults. Check meaning, Chinese variants and rendered text visually. CLI flags and raw diagnostics remain in English. Album metadata rules are unchanged.
+
 ## 1. Initialize
 
 This step is only for the HTTP backend. If the current Codex session has native image generation, skip API initialization and continue with planning.
@@ -24,7 +46,15 @@ python scripts/cli.py validate-plan --plan-file path/to/plan.json
 
 The skill presents the backend, count, theme, styles, every sticker, supporting assets, and output path. No image generation should happen until the user explicitly approves the plan.
 
-After approval:
+After the user explicitly confirms the displayed plan, record the confirmation below. Replace the sample note with their words. Old plans without an approval digest need fresh confirmation. To revise a plan, set `approved` to false, clear `approval_note`, remove `approval_digest` and present it again. The digest catches changed plan fields. It cannot verify consent, prompt files or changes to a provider's configuration.
+
+For HTTP generation set `backend.mode` to `api` and `backend.profile` to the chosen profile before review. Include optional `backend.fallback_profiles` by name in the review. By default only the chosen profile is used.
+
+```powershell
+python scripts/cli.py approve-plan --plan-file path/to/plan.json --note "Yes, use this plan"
+```
+
+Check the saved approval:
 
 ```powershell
 python scripts/cli.py validate-plan `
@@ -50,6 +80,7 @@ Example:
 
 ```powershell
 python scripts/cli.py generate `
+  --plan-file path/to/plan.json `
   --reference character.png `
   --prompt-file prompts/sheet-01.txt `
   --size 1536x1024 `

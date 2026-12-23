@@ -65,7 +65,7 @@ Profiles allow different providers or models:
 Select a profile:
 
 ```powershell
-python scripts/cli.py generate --profile quality ...
+python scripts/cli.py generate --plan-file path/to/plan.json --profile quality ...
 ```
 
 Fallback profiles are retried in order after provider failure.

@@ -75,12 +75,40 @@ def test_openai_compatible_generate_and_edit(tmp_path):
         Image.new("RGB", (32, 32), "#00ffff").save(ref)
         env = os.environ.copy()
         env["TEST_IMAGE_KEY"] = "secret"
+        plan = json.loads((ROOT / "templates/album-plan.json").read_text(encoding="utf-8"))
+        plan["backend"] = {"mode": "api", "profile": "main", "reason": "local test"}
+        path = tmp_path / "plan.json"
+        path.write_text(json.dumps(plan), encoding="utf-8")
         output = tmp_path / "generated.png"
+        command = [sys.executable, str(CLI), "generate", "--config", str(config),
+                   "--prompt", "test", "--size", "64x64", "--output", str(output)]
+        def blocked(extra):
+            result = subprocess.run(command + extra, cwd=tmp_path, env=env, capture_output=True)
+            assert result.returncode == 2
+            assert not Handler.requests and not output.exists()
+
+        blocked([])
+        blocked(["--plan-file", str(path)])
+        approve = [sys.executable, str(CLI), "approve-plan", "--plan-file", str(path), "--note", "yes"]
+        plan["backend"]["mode"] = "native"
+        path.write_text(json.dumps(plan), encoding="utf-8")
+        subprocess.run(approve, check=True)
+        blocked(["--plan-file", str(path)])
+        plan["backend"]["mode"] = "api"
+        path.write_text(json.dumps(plan), encoding="utf-8")
+        subprocess.run(approve, check=True)
+        blocked(["--plan-file", str(path), "--profile", "other"])
+        changed = json.loads(path.read_text(encoding="utf-8"))
+        changed["theme"] = "群聊必备"
+        path.write_text(json.dumps(changed), encoding="utf-8")
+        blocked(["--plan-file", str(path)])
+        subprocess.run(approve, check=True)
         completed = subprocess.run(
             [
                 sys.executable,
                 str(CLI),
                 "generate",
+                "--plan-file", str(path),
                 "--config",
                 str(config),
                 "--prompt",
@@ -106,6 +134,7 @@ def test_openai_compatible_generate_and_edit(tmp_path):
                 sys.executable,
                 str(CLI),
                 "generate",
+                "--plan-file", str(path),
                 "--config",
                 str(config),
                 "--prompt",

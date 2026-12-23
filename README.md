@@ -1,238 +1,75 @@
 # WeChat Sticker Album
 
-A backend-flexible Codex skill for turning one character reference image into a complete, upload-ready WeChat sticker album.
+**English** · [简体中文](docs/i18n/README.zh-CN.md) · [繁體中文](docs/i18n/README.zh-TW.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md)
 
-The skill owns the planning, prompt contracts, asset validation, transparency processing, metadata checks, and packaging. Image generation can use native Codex/ChatGPT image generation or a provider configured by the current user.
+**One character, 24 ways to reply. What would your group chat say?**
 
-## Features
+Attach a drawing or a photo of your pet. This Codex skill plans the reactions, then helps make transparent stickers, a cover, a chat icon and a banner. You see every pose and caption before generation.
 
-- Variable sticker count: full 3 x 2 sheets for groups of six, single generation for the remainder
-- Artist cover, chat-list icon, banner, appreciation guide, and thank-you reward image
-- Native Codex/ChatGPT image generation with no separate API configuration
-- OpenAI-compatible `images/generations` and `images/edits` support
-- Configurable custom JSON HTTP provider
-- Configurable model profiles and fallback profiles
-- Project-local output folder by default
-- Optional ZIP output with `--zip`
-- Transparent PNG cleanup, chroma-key removal, edge despill, exact-size conversion, and file-size limits
-- Metadata, preview, and manifest generation
-- Full project or global installation
-- Vendored GPT-Image2 Style Library and MemeSticker, so no separate skill installation is needed
+![WeChat Sticker Album](docs/assets/social-preview.png)
 
-## Requirements
+[![CI](https://github.com/haop28661-byte/wechat-sticker-album/actions/workflows/ci.yml/badge.svg)](https://github.com/haop28661-byte/wechat-sticker-album/actions/workflows/ci.yml)
+[![MIT](https://img.shields.io/badge/license-MIT-08765b)](LICENSE)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-32638c)
+[![Version](https://img.shields.io/badge/version-2.3.0-435469)](CHANGELOG.md)
 
-- Python 3.10+
-- Codex skill support
-- Either native image generation in the current Codex session, or an image API exposing OpenAI-compatible generation/editing
+## 💬 What do I send in Codex?
+
+After installation, attach one clear picture you have permission to use. Paste this into the chat, including the $ sign.
+
+```text
+$wechat-sticker-album
+Use the attached character to plan 24 cute WeChat stickers for group chats. Keep the markings and colors. Use unique Chinese captions of 2–4 characters. Show each pose, caption and image provider first. Wait for my approval before generating anything.
+```
+
+**Want a change?**
+
+> Make sticker 14 a sleepy wave with the caption “晚安”. Show me the revised plan first.
+
+**Happy with the plan?**
+
+> I approve this plan. Generate the album and include a ZIP.
+
+![24 stickers from a finished WeChat album](docs/assets/example.png)
+
+*24 stickers from a finished WeChat album*
+
+[Open the full album preview](docs/assets/preview.jpg) · [Banner](docs/assets/banner.png)
+
+## 📦 First-time setup
+
+Use Python 3.10+ and Codex with skill support. Download Code → Download ZIP, extract it, then open a terminal in the folder containing install.ps1. Run the commands for your system to install for your account. Open a new Codex chat afterward.
+
+**Windows · PowerShell**
 
 ```powershell
 python -m pip install -r requirements.txt
-```
-
-## Install
-
-### Project-local
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Scope Project -ProjectRoot "D:\your-project"
-```
-
-The full skill directory is installed to:
-
-```text
-<project>/.agents/skills/wechat-sticker-album
-```
-
-### Global
-
-```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Scope Global
 ```
 
-The full skill directory is installed to:
-
-```text
-$CODEX_HOME/skills/wechat-sticker-album
-```
-
-When `CODEX_HOME` is unset, `~/.codex/skills/wechat-sticker-album` is used.
-
-macOS/Linux:
+**macOS / Linux**
 
 ```sh
-./install.sh --scope project --project-root /path/to/project
-./install.sh --scope global
+python3 -m pip install -r requirements.txt
+sh install.sh --scope global
 ```
 
-Both modes copy the complete runtime directory. They do not copy only `SKILL.md`.
+## 🖼️ Where do my stickers go?
 
-## Generation backends
+`outputs/wechat-sticker-album/<run>/`
 
-The skill chooses the backend in this order:
+Open preview.jpg first. Check the lettering, character details and transparent edges before uploading. Ask for a specific sticker number to be redone if needed.
 
-1. explicit user or project instruction
-2. native Codex/ChatGPT image generation when available
-3. configured HTTP image provider
-4. ask the user only when no backend is available
+## Can I skip the captions?
 
-If the user has a subscription-backed native image tool, no API setup is needed.
+Ask for “No text on the stickers”. You can also say “Speak English and use Japanese captions.” Conversation and captions each support Simplified Chinese, Traditional Chinese, English, Japanese and Korean. Codex follows your message by default. Choices are saved per project. Say “this time only” for a temporary change.
 
-This project follows any explicit `AGENTS.md` provider policy first. A project that requires a specific provider will continue using that provider.
+## Do I need an API key?
 
-See [references/backend-selection.md](references/backend-selection.md).
+Native image generation needs no separate key. An external provider may charge for each request. Confirm the provider before you approve. Never paste keys into chat.
 
-## Plan-first workflow
+## Advanced guides in English
 
-A request to create a sticker album starts planning, not paid generation.
+[Installation](docs/installation.md) · [API](docs/providers.md) · [CLI](docs/usage.md) · [Troubleshooting](docs/troubleshooting.md) · [Development](docs/development.md)
 
-The skill creates `plan.json`, presents every caption and action, and waits for explicit approval. It starts generating only after:
-
-```powershell
-python scripts/cli.py validate-plan `
-  --plan-file "<plan.json>" `
-  --require-approved
-```
-
-passes. Approved plans make retries and single-asset fixes easier without repeatedly asking the same album-level questions.
-
-See [references/plan-first.md](references/plan-first.md).
-
-## Configure an optional image API
-
-The following setup is only needed when using the HTTP backend. Create a project config:
-
-```powershell
-python scripts/cli.py init --scope project --project-root .
-```
-
-Edit `.wechat-sticker-album/config.json` and set:
-
-- `base_url`
-- `model`
-- `api_key_env` or an environment-only setup
-- optional `api_key_file` and `api_key_json_path` for a local shared credential file
-- capability flags
-
-Recommended secret environment variable:
-
-```powershell
-$env:WECHAT_STICKER_IMAGE_API_KEY = "your-api-key"
-```
-
-Environment-only setup:
-
-```powershell
-$env:WECHAT_STICKER_IMAGE_BASE_URL = "https://provider.example/v1"
-$env:WECHAT_STICKER_IMAGE_MODEL = "your-image-model"
-$env:WECHAT_STICKER_IMAGE_API_KEY = "your-api-key"
-```
-
-Check configuration without generating an image:
-
-```powershell
-python scripts/cli.py doctor
-```
-
-See [docs/providers.md](docs/providers.md) and [references/provider-config.md](references/provider-config.md).
-
-## Usage
-
-Ask Codex to create the sticker album. It responds with an album plan and waits for approval.
-
-With native generation, no API key is requested.
-
-With the HTTP backend, generate one source image:
-
-```powershell
-python scripts/cli.py generate `
-  --reference character.png `
-  --prompt-file prompts/sheet-01.txt `
-  --size 1536x1024 `
-  --output .wechat-sticker-album/work/run/source/sheet-01.png
-```
-
-Finalize the album:
-
-```powershell
-python scripts/finalize_album.py `
-  --sheet .wechat-sticker-album/work/run/source/sheet-01.png `
-  --sheet .wechat-sticker-album/work/run/source/sheet-02.png `
-  --cover-source .wechat-sticker-album/work/run/source/cover.png `
-  --chat-icon-source .wechat-sticker-album/work/run/source/icon.png `
-  --banner-source .wechat-sticker-album/work/run/source/banner.png `
-  --output-dir outputs/wechat-sticker-album/run `
-  --expected-count 12
-```
-
-Add `--zip` to create an archive beside the final folder.
-
-See [docs/usage.md](docs/usage.md).
-
-## Output
-
-```text
-<project>/outputs/wechat-sticker-album/<timestamp>-sticker-album/
-├── stickers/
-│   ├── 01.png
-│   └── ...
-├── artist-cover.png
-├── chat-icon.png
-├── banner.png
-├── appreciation-guide-clean.jpg
-├── appreciation-guide.jpg
-├── thank-you-clean.jpg
-├── thank-you.jpg
-├── preview.jpg
-└── manifest.json
-```
-
-Optional:
-
-```text
-wechat-sticker-album.zip
-```
-
-## Repository layout
-
-```text
-.
-├── SKILL.md
-├── agents/
-├── references/
-├── scripts/
-├── templates/
-├── vendor/
-├── docs/
-├── tests/
-├── install.ps1
-├── install.sh
-└── .github/workflows/ci.yml
-```
-
-## Security
-
-- Never commit `.wechat-sticker-album/`, `.env`, or generated `outputs/`.
-- Prefer `api_key_env` over storing a literal key.
-- Run `doctor --probe` only against a trusted provider.
-- Review generated images before publishing an album.
-
-## Development
-
-```powershell
-python -m pip install -r requirements-dev.txt
-python -m pytest
-python "<skill-creator-directory>\scripts\quick_validate.py" .
-```
-
-See [docs/development.md](docs/development.md).
-
-## Third-party components
-
-- GPT-Image2 Style Library by freestylefly, MIT License
-- MemeSticker by shanliuling, MIT License
-
-Original license files and source references are retained under `vendor/`. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-## License
-
-MIT License. See [LICENSE](LICENSE).
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

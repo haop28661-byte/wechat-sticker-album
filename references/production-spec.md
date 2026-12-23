@@ -85,7 +85,7 @@ Apply the smallest repair:
 
 | Failure | Action |
 | --- | --- |
-| Transient API failure | Retry once, then use the profile's configured fallback profiles |
+| Transient API failure | Retry once, then use only approved, configured fallback profiles |
 | One sheet fails | Regenerate only that sheet |
 | Transparent-background parameter rejected | Generate on flat `#00FFFF`, then run the bundled matte finalizer |
 | Caption wrong or extra text appears | Regenerate the affected sheet or use a focused edit |

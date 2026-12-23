@@ -4,16 +4,17 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import tempfile
 import math
-import re
 import sys
 from pathlib import Path
 
 from album_spec import STYLE_OPTIONS, THEME_OPTIONS
 
 
-CAPTION_RE = re.compile(r"^[\u3400-\u9fff]{2,4}$")
+from album_languages import CAPTION_RULES, PlanError
 
 
 def _configure_stdio() -> None:
@@ -23,15 +24,34 @@ def _configure_stdio() -> None:
             reconfigure(encoding="utf-8")
 
 
-class PlanError(RuntimeError):
-    pass
-
-
 def _require_bool(container: dict, key: str, label: str) -> bool:
     value = container.get(key)
     if not isinstance(value, bool):
         raise PlanError(f"{label}.{key} must be true or false")
     return value
+
+
+def approval_digest(plan: dict) -> str:
+    fields = {k: v for k, v in plan.items() if k != "approval_digest"}
+    data = json.dumps(fields, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+
+def record_approval(path_value: str, note: str) -> None:
+    path = Path(path_value).expanduser().resolve()
+    plan = read_plan(path)
+    if not isinstance(plan, dict):
+        raise PlanError("Plan root must be a JSON object")
+    plan.update(approved=True, approval_note=note)
+    plan["approval_digest"] = approval_digest(plan)
+    validate_plan(plan, require_approved=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        pending = Path(tmp.name)
+    try:
+        pending.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        pending.replace(path)
+    finally:
+        pending.unlink(missing_ok=True)
 
 
 def validate_plan(plan: dict, require_approved: bool = False) -> dict:
@@ -64,6 +84,12 @@ def validate_plan(plan: dict, require_approved: bool = False) -> dict:
     captions_enabled = plan.get("captions_enabled")
     if not isinstance(captions_enabled, bool):
         raise PlanError("captions_enabled must be true or false")
+    caption_locale = plan.get("caption_locale", "zh-CN" if captions_enabled else "none")
+    if not isinstance(caption_locale, str) or caption_locale not in CAPTION_RULES:
+        raise PlanError("Unsupported caption_locale")
+    if captions_enabled != (caption_locale != "none"):
+        raise PlanError("captions_enabled and caption_locale disagree")
+    caption_pattern, caption_rule = CAPTION_RULES[caption_locale]
     captions = []
     theme_related = 0
     for expected_index, item in enumerate(items, start=1):
@@ -81,11 +107,13 @@ def validate_plan(plan: dict, require_approved: bool = False) -> dict:
             theme_related += 1
         caption = item.get("caption")
         if captions_enabled:
-            if not isinstance(caption, str) or not CAPTION_RE.fullmatch(caption):
+            if not isinstance(caption, str) or not caption_pattern.fullmatch(caption):
                 raise PlanError(
-                    f"sticker {expected_index}: caption must contain 2-4 Chinese characters"
+                    f"sticker {expected_index}: caption must contain {caption_rule}"
                 )
-            captions.append(caption)
+            captions.append(caption.casefold().replace("’", "'"))
+        elif caption not in (None, ""):
+            raise PlanError(f"sticker {expected_index}: remove caption in no-text mode")
     if captions and len(set(captions)) != len(captions):
         raise PlanError("captions must be unique")
     minimum_related = math.ceil(count / 2)
@@ -101,6 +129,9 @@ def validate_plan(plan: dict, require_approved: bool = False) -> dict:
         profile = backend.get("profile")
         if not isinstance(profile, str) or not profile.strip():
             raise PlanError("API backend requires a non-empty profile")
+        fallbacks = backend.get("fallback_profiles", [])
+        if not isinstance(fallbacks, list) or not all(isinstance(p, str) and p.strip() for p in fallbacks):
+            raise PlanError("backend.fallback_profiles must be a list of profile names")
     reason = backend.get("reason")
     if not isinstance(reason, str) or not reason.strip():
         raise PlanError("backend.reason is required")
@@ -128,12 +159,16 @@ def validate_plan(plan: dict, require_approved: bool = False) -> dict:
     if require_approved and not approved:
         raise PlanError("Plan is not approved; stop before image generation")
 
+    if approved and plan.get("approval_digest") != approval_digest(plan):
+        raise PlanError("Missing or outdated approval. Review the plan and run approve-plan again.")
+
     return {
         "ok": True,
         "album_name": album_name,
         "sticker_count": count,
         "theme": theme,
         "styles": styles,
+        "caption_locale": caption_locale,
         "backend": backend,
         "theme_related": theme_related,
         "minimum_theme_related": minimum_related,
@@ -142,7 +177,7 @@ def validate_plan(plan: dict, require_approved: bool = False) -> dict:
     }
 
 
-def load_and_validate(path_value: str | Path, require_approved: bool = False) -> dict:
+def read_plan(path_value: str | Path) -> dict:
     path = Path(path_value).expanduser().resolve()
     if not path.is_file():
         raise PlanError(f"Plan file does not exist: {path}")
@@ -150,8 +185,13 @@ def load_and_validate(path_value: str | Path, require_approved: bool = False) ->
         plan = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise PlanError(f"Plan file is not valid JSON: {path}") from exc
+    return plan
+
+
+def load_and_validate(path_value: str | Path, require_approved: bool = False) -> dict:
+    plan = read_plan(path_value)
     result = validate_plan(plan, require_approved=require_approved)
-    result["plan_file"] = str(path)
+    result["plan_file"] = str(Path(path_value).expanduser().resolve())
     return result
 
 
